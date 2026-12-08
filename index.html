@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Steinfreunde 🪨</title>
+<style>
+  /* ============ EINSTELLUNGEN (siehe unten im <script>: CONFIG) ============ */
+  :root {
+    --bg1: #1b1d24;
+    --bg2: #2a2620;
+    --card: rgba(255, 255, 255, 0.06);
+    --card-border: rgba(255, 255, 255, 0.12);
+    --text: #f3efe8;
+    --muted: #b8b0a3;
+    --accent: #e0a458;      /* Bernstein */
+    --accent-2: #8fb8a8;    /* Jade */
+    --danger: #d9705b;      /* Jaspis */
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    color: var(--text);
+    background:
+      radial-gradient(1200px 600px at 10% -10%, rgba(224,164,88,.18), transparent 60%),
+      radial-gradient(900px 600px at 110% 110%, rgba(143,184,168,.16), transparent 60%),
+      linear-gradient(160deg, var(--bg1), var(--bg2));
+    background-attachment: fixed;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Schwebende Steine im Hintergrund */
+  .pebble {
+    position: fixed; z-index: 0; pointer-events: none;
+    border-radius: 48% 52% 45% 55% / 55% 45% 55% 45%;
+    opacity: .14; filter: blur(.3px);
+    animation: float 18s ease-in-out infinite;
+  }
+  @keyframes float {
+    0%,100% { transform: translateY(0) rotate(0deg); }
+    50%     { transform: translateY(-30px) rotate(12deg); }
+  }
+
+  main {
+    position: relative; z-index: 1;
+    max-width: 720px; margin: 0 auto;
+    padding: 48px 20px 80px;
+    min-height: 100vh;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: var(--radius);
+    padding: 36px 32px;
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+
+  .step { display: none; animation: fadeIn .45s ease; }
+  .step.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+
+  .eyebrow { color: var(--accent); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: .78rem; margin: 0 0 10px; }
+  h1 { font-size: clamp(2rem, 6vw, 3.2rem); line-height: 1.1; margin: 0 0 14px; }
+  h2 { font-size: 1.7rem; margin: 0 0 8px; }
+  p.lead { color: var(--muted); font-size: 1.08rem; margin: 0 0 28px; }
+  .big-emoji { font-size: 4rem; display: block; margin-bottom: 10px; animation: wobble 3s ease-in-out infinite; }
+  @keyframes wobble { 0%,100%{transform:rotate(-6deg)} 50%{transform:rotate(6deg)} }
+
+  /* Buttons */
+  button { font: inherit; cursor: pointer; border: none; }
+  .btn {
+    padding: 14px 28px; border-radius: 999px; font-weight: 600; font-size: 1.05rem;
+    transition: transform .15s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .btn:hover { transform: translateY(-2px); }
+  .btn:active { transform: translateY(0); }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #c9803a); color: #1b1d24; box-shadow: 0 8px 24px rgba(224,164,88,.35); }
+  .btn-ghost { background: transparent; color: var(--text); border: 1px solid var(--card-border); }
+  .btn-ghost:hover { background: rgba(255,255,255,.06); }
+  .btn-no { background: var(--danger); color: #fff; box-shadow: 0 8px 24px rgba(217,112,91,.35); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+
+  .friend-buttons { display: flex; gap: 18px; justify-content: center; align-items: center; min-height: 80px; margin-top: 10px; }
+  #btnYes { transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+  #btnNo.runaway {
+    position: fixed; z-index: 50;
+    transition: left .28s cubic-bezier(.3,1.4,.5,1), top .28s cubic-bezier(.3,1.4,.5,1);
+  }
+
+  .speech {
+    min-height: 56px; margin-top: 26px; text-align: center;
+    font-size: 1.1rem; font-weight: 600; color: var(--accent);
+  }
+  .speech span { display: inline-block; animation: pop .35s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes pop { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .center { text-align: center; }
+
+  /* Fortschritt */
+  .progress { display: flex; gap: 8px; margin-bottom: 26px; }
+  .progress div { flex: 1; height: 5px; border-radius: 5px; background: rgba(255,255,255,.1); transition: background .3s; }
+  .progress div.on { background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+
+  /* Formulare */
+  label.field { display: block; font-weight: 600; margin: 18px 0 8px; }
+  input[type=text], input[type=date], select, textarea {
+    width: 100%; padding: 14px 16px; border-radius: 12px;
+    background: rgba(0,0,0,.25); color: var(--text);
+    border: 1px solid var(--card-border); font: inherit; font-size: 1rem;
+    transition: border-color .2s, box-shadow .2s;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(224,164,88,.2); }
+  input[type=date]::-webkit-calendar-picker-indicator { filter: invert(.85); cursor: pointer; }
+  select option { background: #2a2620; }
+  textarea { resize: vertical; min-height: 90px; }
+  .error { color: var(--danger); font-size: .92rem; margin-top: 8px; min-height: 1.2em; }
+
+  .nav { display: flex; justify-content: space-between; gap: 12px; margin-top: 30px; flex-wrap: wrap; }
+
+  /* Termine */
+  .date-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 10px; margin-bottom: 10px; animation: fadeIn .3s ease; }
+  .icon-btn { width: 48px; border-radius: 12px; background: rgba(255,255,255,.07); color: var(--muted); font-size: 1.2rem; border: 1px solid var(--card-border); }
+  .icon-btn:hover { color: var(--danger); border-color: var(--danger); }
+  .add-link { background: none; color: var(--accent-2); font-weight: 600; padding: 6px 0; }
+  .add-link:hover { text-decoration: underline; }
+
+  /* Aktivitäten */
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .chip {
+    display: flex; align-items: center; gap: 10px;
+    padding: 14px 16px; border-radius: 14px; text-align: left;
+    background: rgba(255,255,255,.05); color: var(--text);
+    border: 1px solid var(--card-border);
+    transition: all .18s ease;
+  }
+  .chip:hover { border-color: var(--accent); }
+  .chip .emo { font-size: 1.4rem; }
+  .chip.selected { background: rgba(224,164,88,.16); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .chip.selected::after { content: "✓"; margin-left: auto; color: var(--accent); font-weight: 700; }
+  .chip.custom { border-style: dashed; }
+
+  .idea-add { display: flex; gap: 10px; margin-top: 8px; }
+  .idea-add input { flex: 1; }
+  .idea-add .btn { padding: 12px 20px; }
+
+  /* Zusammenfassung */
+  .summary { background: rgba(0,0,0,.22); border-radius: 14px; padding: 20px 22px; border: 1px solid var(--card-border); }
+  .summary h3 { margin: 16px 0 6px; font-size: .85rem; letter-spacing: .1em; text-transform: uppercase; color: var(--accent); }
+  .summary h3:first-child { margin-top: 0; }
+  .summary ul { margin: 0; padding-left: 20px; }
+  .summary p { margin: 0; }
+
+  .fallback { margin-top: 18px; padding: 16px; border-radius: 12px; background: rgba(217,112,91,.12); border: 1px solid rgba(217,112,91,.4); display: none; }
+  .fallback.show { display: block; }
+  .fallback .nav { margin-top: 12px; }
+
+  .confetti { position: fixed; top: -20px; z-index: 100; font-size: 1.6rem; pointer-events: none; animation: fall linear forwards; }
+  @keyframes fall { to { transform: translateY(110vh) rotate(540deg); } }
+
+  footer { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 24px; opacity: .7; }
+
+  @media (max-width: 560px) {
+    .card { padding: 28px 20px; }
+    .date-row { grid-template-columns: 1fr auto; }
+    .date-row select { grid-column: 1 / 2; }
+  }
+</style>
+</head>
+<body>
+
+<main>
+  <div class="card">
+
+    <!-- SCHRITT 0: Sind wir Freunde? -->
+    <section class="step active center" id="step-friend">
+      <span class="big-emoji">🪨</span>
+      <p class="eyebrow">Die wichtigste Frage überhaupt</p>
+      <h1>Sind wir Freunde?</h1>
+      <p class="lead">Denk gut nach. Steine vergessen nie.</p>
+      <div class="friend-buttons">
+        <button class="btn btn-primary" id="btnYes">Ja! 💎</button>
+        <button class="btn btn-no" id="btnNo">Nein</button>
+      </div>
+      <div class="speech" id="speech"></div>
+    </section>
+
+    <!-- SCHRITT 1: Name -->
+    <section class="step" id="step-name">
+      <div class="progress"><div class="on"></div><div></div><div></div><div></div></div>
+      <p class="eyebrow">Schritt 1 von 4</p>
+      <h2>Wusste ich's doch! 🥳</h2>
+      <p class="lead">Wie heißt du, du prächtiges Fundstück?</p>
+      <label class="field" for="name">Dein Name</label>
+      <input type="text" id="name" placeholder="z. B. Rosenquarz-Rudi" maxlength="60" autocomplete="name">
+      <div class="error" id="nameError"></div>
+      <div class="nav">
+        <span></span>
+        <button class="btn btn-primary" data-next="step-time">Weiter →</button>
+      </div>
+    </section>
+
+    <!-- SCHRITT 2: Zeit -->
+    <section class="step" id="step-time">
+      <div class="progress"><div class="on"></div><div class="on"></div><div></div><div></div></div>
+      <p class="eyebrow">Schritt 2 von 4</p>
+      <h2>Wann hast du wieder Zeit, <span class="js-name"></span>?</h2>
+      <p class="lead">Trag einen oder mehrere Termine ein, die dir passen.</p>
+      <div id="dates"></div>
+      <button class="add-link" id="addDate">+ weiteren Termin hinzufügen</button>
+      <label class="field" for="timeNote">Sonst noch was zur Zeit? <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+      <textarea id="timeNote" placeholder="z. B. „Wochenenden gehen eigentlich immer“ oder „ab 15 Uhr“"></textarea>
+      <div class="error" id="timeError"></div>
+      <div class="nav">
+        <button class="btn btn-ghost" data-next="step-name">← Zurück</button>
+        <button class="btn btn-primary" data-next="step-activities">Weiter →</button>
+      </div>
+    </section>
+
+    <!-- SCHRITT 3: Aktivitäten -->
+    <section class="step" id="step-activities">
+      <div class="progress"><div class="on"></div><div class="on"></div><div class="on"></div><div></div></div>
+      <p class="eyebrow">Schritt 3 von 4</p>
+      <h2>Was wollen wir machen?</h2>
+      <p class="lead">Wähl alles aus, worauf du Lust hast. Eigene Ideen kannst du unten hinzufügen.</p>
+      <div class="chips" id="chips"></div>
+      <label class="field" for="ideaInput">Eigene Idee</label>
+      <div class="idea-add">
+        <input type="text" id="ideaInput" placeholder="z. B. Vulkan-Eifel-Tour 🌋" maxlength="80">
+        <button class="btn btn-primary" id="addIdea">Hinzufügen</button>
+      </div>
+      <div class="error" id="actError"></div>
+      <div class="nav">
+        <button class="btn btn-ghost" data-next="step-time">← Zurück</button>
+        <button class="btn btn-primary" data-next="step-summary">Weiter →</button>
+      </div>
+    </section>
+
+    <!-- SCHRITT 4: Zusammenfassung -->
+    <section class="step" id="step-summary">
+      <div class="progress"><div class="on"></div><div class="on"></div><div class="on"></div><div class="on"></div></div>
+      <p class="eyebrow">Schritt 4 von 4</p>
+      <h2>Passt alles so?</h2>
+      <p class="lead">Ein letzter Blick, dann geht's ab die Post.</p>
+      <div class="summary" id="summary"></div>
+      <label class="field" for="message">Nachricht <span style="color:var(--muted);font-weight:400">(optional)</span></label>
+      <textarea id="message" placeholder="Noch was, das du loswerden willst?"></textarea>
+      <div class="fallback" id="fallback">
+        <strong>Automatisches Senden hat nicht geklappt.</strong>
+        <p style="margin:6px 0 0;color:var(--muted)">Kein Problem: Schick es einfach per Mail oder kopier den Text und schick ihn per Messenger.</p>
+        <p id="fallbackReason" style="margin:8px 0 0;font-size:.85rem;color:var(--muted);opacity:.8"></p>
+        <div class="nav">
+          <a class="btn btn-primary" id="mailtoLink" href="#" style="text-decoration:none">Per E-Mail senden</a>
+          <button class="btn btn-ghost" id="copyBtn">Text kopieren</button>
+        </div>
+      </div>
+      <div class="nav">
+        <button class="btn btn-ghost" data-next="step-activities">← Zurück</button>
+        <button class="btn btn-primary" id="submitBtn">Abschicken 🚀</button>
+      </div>
+    </section>
+
+    <!-- SCHRITT 5: Danke -->
+    <section class="step center" id="step-done">
+      <span class="big-emoji">💎</span>
+      <h1>Steinstark, <span class="js-name"></span>!</h1>
+      <p class="lead">Deine Antwort ist angekommen. Wir sehen uns bald beim Steine klopfen!</p>
+      <div class="nav" style="justify-content:center">
+        <button class="btn btn-primary" id="calBtn">📅 In meinen Kalender</button>
+        <button class="btn btn-ghost" onclick="location.reload()">Nochmal von vorn</button>
+      </div>
+    </section>
+
+  </div>
+  <footer>Gemacht mit 🪨 für die besten Steinsammler der Welt</footer>
+</main>
+
+<script>
+/* =====================================================================
+   EINSTELLUNGEN – hier anpassen
+   =====================================================================
+   email: Deine E-Mail-Adresse. Die Antworten werden über den kostenlosen
+          Dienst FormSubmit (formsubmit.co) an diese Adresse geschickt.
+          Beim ALLERERSTEN Absenden bekommst du eine Bestätigungs-Mail von
+          FormSubmit – einmal auf "Activate" klicken, danach kommt alles an.
+   ===================================================================== */
+const CONFIG = {
+  email: "00ed6962ee10124128d7c65a46eb977e",               // z. B. "deine.adresse@example.com"
+  subject: "🪨 Neue Antwort von den Steinfreunden",
+};
+
+/* ---------- Hintergrund-Steine ---------- */
+(function makePebbles() {
+  const colors = ["#e0a458", "#8fb8a8", "#d9705b", "#b8b0a3", "#a38bc9"];
+  for (let i = 0; i < 9; i++) {
+    const p = document.createElement("div");
+    p.className = "pebble";
+    const s = 60 + Math.random() * 160;
+    Object.assign(p.style, {
+      width: s + "px", height: s * (0.7 + Math.random() * 0.3) + "px",
+      left: Math.random() * 100 + "vw", top: Math.random() * 100 + "vh",
+      background: colors[i % colors.length],
+      animationDelay: (-Math.random() * 18) + "s",
+      animationDuration: (14 + Math.random() * 10) + "s",
+    });
+    document.body.appendChild(p);
+  }
+})();
+
+/* ---------- Schritt-Navigation ---------- */
+const state = { name: "", activities: new Set(), customIdeas: [] };
+
+function show(id) {
+  document.querySelectorAll(".step").forEach(s => s.classList.toggle("active", s.id === id));
+  document.querySelectorAll(".js-name").forEach(el => el.textContent = state.name);
+  if (id === "step-summary") renderSummary();
+  if (id === "step-name") setTimeout(() => document.getElementById("name").focus(), 50);
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+document.querySelectorAll("[data-next]").forEach(btn => {
+  btn.addEventListener("click", () => {
+    const target = btn.dataset.next;
+    const current = btn.closest(".step").id;
+    const goingForward = ["step-name","step-time","step-activities","step-summary"].indexOf(target)
+                       > ["step-name","step-time","step-activities","step-summary"].indexOf(current);
+    if (goingForward && !validate(current)) return;
+    show(target);
+  });
+});
+
+function validate(stepId) {
+  if (stepId === "step-name") {
+    const v = document.getElementById("name").value.trim();
+    const err = document.getElementById("nameError");
+    if (!v) { err.textContent = "Ohne Namen wissen wir nicht, welcher Stein du bist 🙃"; return false; }
+    err.textContent = ""; state.name = v; return true;
+  }
+  if (stepId === "step-time") {
+    const err = document.getElementById("timeError");
+    if (getDates().length === 0 && !document.getElementById("timeNote").value.trim()) {
+      err.textContent = "Gib mindestens einen Termin an oder schreib was ins Textfeld.";
+      return false;
+    }
+    err.textContent = ""; return true;
+  }
+  if (stepId === "step-activities") {
+    const err = document.getElementById("actError");
+    if (state.activities.size === 0) { err.textContent = "Wähl mindestens eine Sache aus (oder füg eine eigene Idee hinzu)."; return false; }
+    err.textContent = ""; return true;
+  }
+  return true;
+}
+
+document.getElementById("name").addEventListener("keydown", e => {
+  if (e.key === "Enter") document.querySelector('#step-name [data-next]').click();
+});
+
+/* ---------- Ja / Nein ---------- */
+const sprueche = [
+  "Netter Versuch, du Kieselhirn! 🪨",
+  "Nein? Das ist ja steinhart daneben.",
+  "Du hast wohl einen Stein im Schuh?",
+  "Der Button ist schneller als ein Erdrutsch.",
+  "Selbst ein Feldspat hat mehr Gefühl als du.",
+  "Fehlermeldung: Freundschaft ist versteinert. Kündigung unmöglich.",
+  "Das war ein Fehler im Gestein. Versuch's nochmal mit JA.",
+  "Du bist so nah dran wie Granit an Watte.",
+  "Ich hab dich lieber als einen Amethyst-Geode. Und du so?",
+  "Nein ist leider vergriffen. Nur noch Ja auf Lager.",
+  "Erosion dauert Millionen Jahre. Du gibst nach 3 Sekunden auf?",
+  "Klick doch einfach auf den großen, glänzenden Knopf 💎",
+  "Uff. Das hat mein Herz aus Obsidian getroffen.",
+  "Sogar Sedimente halten besser zusammen als du gerade.",
+  "Du rollst wie ein Stein, aber in die falsche Richtung.",
+  "Achtung: Dieser Button ist ein Quarz-Fehler.",
+  "Wenn du so weitermachst, wirst du zu Kies verarbeitet.",
+  "Hart wie Diamant, diese Ablehnung. Zum Glück zählt sie nicht.",
+  "Der Nein-Knopf ist auf Steinsuche. Komm später wieder. Oder nie.",
+  "Jetzt hör auf, den armen Knopf zu jagen!",
+];
+let attempts = 0;
+let lastIdx = -1;
+const btnNo = document.getElementById("btnNo");
+const btnYes = document.getElementById("btnYes");
+const speech = document.getElementById("speech");
+
+function dodge(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  attempts++;
+  const rect = btnNo.getBoundingClientRect();
+  if (!btnNo.classList.contains("runaway")) {
+    // Platzhalter, damit das Layout nicht springt
+    const ph = document.createElement("span");
+    ph.style.width = rect.width + "px"; ph.style.display = "inline-block";
+    btnNo.parentNode.insertBefore(ph, btnNo);
+    btnNo.style.left = rect.left + "px"; btnNo.style.top = rect.top + "px";
+    btnNo.classList.add("runaway");
+    document.body.appendChild(btnNo);
+    btnNo.offsetWidth; // Reflow, damit die Animation startet
+  }
+  const pad = 16;
+  const maxX = window.innerWidth - rect.width - pad;
+  const maxY = window.innerHeight - rect.height - pad;
+  let x, y, tries = 0;
+  const yes = btnYes.getBoundingClientRect();
+  do {
+    x = pad + Math.random() * (maxX - pad);
+    y = pad + Math.random() * (maxY - pad);
+    tries++;
+  } while (tries < 30 && (
+    Math.hypot(x - rect.left, y - rect.top) < 180 ||                  // weit genug weg
+    (x < yes.right + 20 && x + rect.width > yes.left - 20 &&            // nicht auf den Ja-Button
+     y < yes.bottom + 20 && y + rect.height > yes.top - 20)
+  ));
+  btnNo.style.left = x + "px";
+  btnNo.style.top = y + "px";
+
+  let idx;
+  do { idx = Math.floor(Math.random() * sprueche.length); } while (idx === lastIdx);
+  lastIdx = idx;
+  speech.innerHTML = "";
+  const span = document.createElement("span");
+  span.textContent = sprueche[idx];
+  speech.appendChild(span);
+
+  // Ja-Button wird immer größer
+  const scale = Math.min(1 + attempts * 0.08, 1.9);
+  btnYes.style.transform = `scale(${scale})`;
+}
+
+btnNo.addEventListener("mouseenter", dodge);
+btnNo.addEventListener("touchstart", dodge, { passive: false });
+btnNo.addEventListener("click", dodge);
+btnNo.addEventListener("focus", dodge);
+
+btnYes.addEventListener("click", () => {
+  confetti();
+  if (btnNo.classList.contains("runaway")) btnNo.remove();
+  show("step-name");
+});
+
+/* ---------- Termine ---------- */
+const datesEl = document.getElementById("dates");
+function addDateRow() {
+  const row = document.createElement("div");
+  row.className = "date-row";
+  const today = new Date().toISOString().slice(0, 10);
+  row.innerHTML = `
+    <input type="date" min="${today}" aria-label="Datum">
+    <select aria-label="Tageszeit">
+      <option>Ganzer Tag</option>
+      <option>Vormittags</option>
+      <option>Nachmittags</option>
+      <option>Abends</option>
+    </select>
+    <button class="icon-btn" title="Entfernen" aria-label="Termin entfernen">✕</button>`;
+  row.querySelector(".icon-btn").addEventListener("click", () => {
+    if (datesEl.children.length > 1) row.remove();
+    else { row.querySelector("input").value = ""; }
+  });
+  datesEl.appendChild(row);
+}
+addDateRow();
+document.getElementById("addDate").addEventListener("click", addDateRow);
+
+function getDates() {
+  return [...datesEl.querySelectorAll(".date-row")]
+    .map(r => ({ date: r.querySelector("input").value, time: r.querySelector("select").value }))
+    .filter(d => d.date);
+}
+/* ---------- Kalender ---------- */
+const SLOTS = {
+  "Vormittags":  ["090000", "120000"],
+  "Nachmittags": ["130000", "170000"],
+  "Abends":      ["180000", "220000"],
+};
+function nextDay(iso) {
+  const d = new Date(iso + "T12:00:00");
+  d.setDate(d.getDate() + 1);
+  return d.toISOString().slice(0, 10).replace(/-/g, "");
+}
+function eventTimes(x) {
+  const day = x.date.replace(/-/g, "");
+  const slot = SLOTS[x.time];
+  return slot ? { start: day + "T" + slot[0], end: day + "T" + slot[1], allDay: false }
+              : { start: day, end: nextDay(x.date), allDay: true };
+}
+function eventTitle(d) { return `🪨 Steine-Treffen mit ${d.name}`; }
+function eventDetails(d) {
+  const parts = [];
+  if (d.activities.length || d.ideas.length) parts.push("Ideen: " + [...d.activities, ...d.ideas].join(", "));
+  if (d.timeNote) parts.push("Zeit-Hinweis: " + d.timeNote);
+  if (d.message) parts.push("Nachricht: " + d.message);
+  return parts.join("\n");
+}
+function googleCalLink(d, x) {
+  const t = eventTimes(x);
+  const p = new URLSearchParams({
+    action: "TEMPLATE",
+    text: eventTitle(d),
+    dates: `${t.start}/${t.end}`,
+    details: eventDetails(d),
+    ctz: "Europe/Berlin",
+  });
+  return "https://calendar.google.com/calendar/render?" + p.toString();
+}
+function icsFile(d) {
+  const esc = s => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Steinfreunde//DE", "CALSCALE:GREGORIAN"];
+  d.dates.forEach((x, i) => {
+    const t = eventTimes(x);
+    lines.push("BEGIN:VEVENT",
+      `UID:${stamp}-${i}@steinfreunde`,
+      `DTSTAMP:${stamp}`,
+      t.allDay ? `DTSTART;VALUE=DATE:${t.start}` : `DTSTART;TZID=Europe/Berlin:${t.start}`,
+      t.allDay ? `DTEND;VALUE=DATE:${t.end}`     : `DTEND;TZID=Europe/Berlin:${t.end}`,
+      `SUMMARY:${esc(eventTitle(d))}`,
+      `DESCRIPTION:${esc(eventDetails(d))}`,
+      "END:VEVENT");
+  });
+  lines.push("END:VCALENDAR");
+  return lines.join("\r\n");
+}
+function downloadIcs(d) {
+  const blob = new Blob([icsFile(d)], { type: "text/calendar;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "steine-treffen.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+function fmtDate(iso) {
+  const d = new Date(iso + "T12:00:00");
+  return d.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" });
+}
+
+/* ---------- Aktivitäten ---------- */
+const activities = [
+  ["🏞️", "Steine suchen am Fluss"],
+  ["⛏️", "Steinbruch erkunden"],
+  ["💎", "Mineralienbörse besuchen"],
+  ["🏛️", "Naturkunde-Museum"],
+  ["🥾", "Wanderung mit Geologenhammer"],
+  ["✨", "Steine schleifen & polieren"],
+  ["🎨", "Steine bemalen"],
+  ["🔄", "Sammlung zeigen & tauschen"],
+  ["🍖", "Grillen am Lagerfeuer"],
+  ["🗺️", "Geocaching"],
+  ["🏖️", "Strand / Kiesgrube absuchen"],
+  ["🕳️", "Höhle besichtigen"],
+];
+const chipsEl = document.getElementById("chips");
+function addChip(emoji, label, custom = false, preselect = false) {
+  const b = document.createElement("button");
+  b.className = "chip" + (custom ? " custom" : "");
+  b.type = "button";
+  b.innerHTML = `<span class="emo"></span><span class="lbl"></span>`;
+  b.querySelector(".emo").textContent = emoji;
+  b.querySelector(".lbl").textContent = label;
+  b.addEventListener("click", () => {
+    b.classList.toggle("selected");
+    if (b.classList.contains("selected")) state.activities.add(label);
+    else state.activities.delete(label);
+    document.getElementById("actError").textContent = "";
+  });
+  chipsEl.appendChild(b);
+  if (preselect) b.click();
+}
+activities.forEach(([e, l]) => addChip(e, l));
+
+const ideaInput = document.getElementById("ideaInput");
+function addIdea() {
+  const v = ideaInput.value.trim();
+  if (!v) return;
+  if (state.activities.has(v)) { ideaInput.value = ""; return; }
+  state.customIdeas.push(v);
+  addChip("💡", v, true, true);
+  ideaInput.value = "";
+  ideaInput.focus();
+}
+document.getElementById("addIdea").addEventListener("click", addIdea);
+ideaInput.addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); addIdea(); } });
+
+/* ---------- Zusammenfassung ---------- */
+function collect() {
+  return {
+    name: state.name,
+    dates: getDates(),
+    timeNote: document.getElementById("timeNote").value.trim(),
+    activities: [...state.activities].filter(a => !state.customIdeas.includes(a)),
+    ideas: state.customIdeas.filter(a => state.activities.has(a)),
+    message: document.getElementById("message").value.trim(),
+  };
+}
+
+function renderSummary() {
+  const d = collect();
+  const esc = s => s.replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  let html = `<h3>Name</h3><p>${esc(d.name)}</p>`;
+  html += `<h3>Zeit</h3>`;
+  if (d.dates.length) html += `<ul>${d.dates.map(x => `<li>${fmtDate(x.date)} – ${x.time}</li>`).join("")}</ul>`;
+  if (d.timeNote) html += `<p style="margin-top:6px">${esc(d.timeNote)}</p>`;
+  if (d.activities.length) html += `<h3>Aktivitäten</h3><ul>${d.activities.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`;
+  if (d.ideas.length) html += `<h3>Eigene Ideen</h3><ul>${d.ideas.map(a => `<li>${esc(a)}</li>`).join("")}</ul>`;
+  document.getElementById("summary").innerHTML = html;
+}
+
+function asText(d) {
+  const lines = [`Name: ${d.name}`, "", "Wann ich Zeit habe:"];
+  d.dates.forEach(x => lines.push(`  - ${fmtDate(x.date)} (${x.time})`));
+  if (d.timeNote) lines.push(`  ${d.timeNote}`);
+  if (d.activities.length) { lines.push("", "Worauf ich Lust habe:"); d.activities.forEach(a => lines.push(`  - ${a}`)); }
+  if (d.ideas.length) { lines.push("", "Eigene Ideen:"); d.ideas.forEach(a => lines.push(`  - ${a}`)); }
+  if (d.message) lines.push("", "Nachricht:", d.message);
+  return lines.join("\n");
+}
+
+/* ---------- Abschicken ---------- */
+const submitBtn = document.getElementById("submitBtn");
+submitBtn.addEventListener("click", async () => {
+  const d = collect();
+  const text = asText(d);
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Wird gesendet …";
+
+  try {
+    if (!CONFIG.email) throw new Error("Keine E-Mail-Adresse konfiguriert");
+    if (location.protocol === "file:") throw new Error("Die Seite ist als lokale Datei geöffnet (file://). Automatisches Senden funktioniert nur, wenn die Seite über einen Webserver bzw. online aufgerufen wird.");
+    const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(CONFIG.email)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        _subject: `${CONFIG.subject}: ${d.name}`,
+        _template: "box",
+        _captcha: "false",
+        Name: d.name,
+        Termine: d.dates.map(x => `${fmtDate(x.date)} (${x.time})`).join(", ") || "–",
+        "Hinweis zur Zeit": d.timeNote || "–",
+        "Aktivitäten": d.activities.join(", ") || "–",
+        "Eigene Ideen": d.ideas.join(", ") || "–",
+        Nachricht: d.message || "–",
+        ...Object.fromEntries(d.dates.map((x, i) => [
+          `📅 In Google Kalender eintragen – Termin ${i + 1} (${fmtDate(x.date)}, ${x.time})`,
+          googleCalLink(d, x),
+        ])),
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || String(json.success) === "false") throw new Error(json.message || "Senden fehlgeschlagen");
+    confetti();
+    const calBtn = document.getElementById("calBtn");
+    calBtn.style.display = d.dates.length ? "" : "none";
+    calBtn.onclick = () => downloadIcs(d);
+    show("step-done");
+  } catch (err) {
+    console.warn(err);
+    document.getElementById("fallbackReason").textContent = "Grund: " + (err && err.message ? err.message : err);
+    const fb = document.getElementById("fallback");
+    const mailto = document.getElementById("mailtoLink");
+    mailto.style.display = CONFIG.email.includes("@") ? "" : "none";
+    mailto.href = `mailto:${CONFIG.email}?subject=${encodeURIComponent(CONFIG.subject + ": " + d.name)}&body=${encodeURIComponent(text)}`;
+    document.getElementById("copyBtn").onclick = async () => {
+      try { await navigator.clipboard.writeText(text); document.getElementById("copyBtn").textContent = "Kopiert ✓"; }
+      catch { prompt("Text kopieren:", text); }
+    };
+    fb.classList.add("show");
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Nochmal versuchen";
+  }
+});
+
+/* ---------- Konfetti (Edelsteine) ---------- */
+function confetti() {
+  const gems = ["💎", "🪨", "✨", "🔮", "💠"];
+  for (let i = 0; i < 36; i++) {
+    const c = document.createElement("div");
+    c.className = "confetti";
+    c.textContent = gems[i % gems.length];
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.animationDuration = (1.8 + Math.random() * 1.8) + "s";
+    c.style.animationDelay = (Math.random() * 0.4) + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4500);
+  }
+}
+</script>
+</body>
+</html>
