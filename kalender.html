@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Termin eintragen 🪨</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+    font-family: -apple-system, "Segoe UI", system-ui, Roboto, sans-serif;
+    color: #f3efe8;
+    background:
+      radial-gradient(900px 500px at 10% -10%, rgba(224,164,88,.2), transparent 60%),
+      radial-gradient(700px 500px at 110% 110%, rgba(143,184,168,.18), transparent 60%),
+      linear-gradient(160deg, #1b1d24, #2a2620);
+  }
+  .card {
+    width: 100%; max-width: 460px; text-align: center;
+    background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.12);
+    border-radius: 18px; padding: 32px 24px;
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    box-shadow: 0 20px 60px rgba(0,0,0,.35);
+  }
+  .emoji { font-size: 3.4rem; }
+  h1 { font-size: 1.5rem; margin: 10px 0 6px; }
+  .when { color: #e0a458; font-weight: 600; font-size: 1.1rem; margin: 0 0 14px; }
+  .details { color: #b8b0a3; white-space: pre-line; margin: 0 0 26px; text-align: left;
+             background: rgba(0,0,0,.22); border-radius: 12px; padding: 14px 16px; }
+  .details:empty { display: none; }
+  .btn {
+    display: block; width: 100%; padding: 16px; border-radius: 999px; margin-top: 12px;
+    font-weight: 600; font-size: 1.05rem; text-decoration: none;
+  }
+  .primary { background: linear-gradient(135deg, #e0a458, #c9803a); color: #1b1d24; box-shadow: 0 8px 24px rgba(224,164,88,.35); }
+  .ghost { color: #f3efe8; border: 1px solid rgba(255,255,255,.18); }
+  .hint { color: #b8b0a3; font-size: .85rem; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="card" id="card">
+  <div class="emoji">📅</div>
+  <h1 id="title"></h1>
+  <p class="when" id="when"></p>
+  <p class="details" id="details"></p>
+  <a class="btn primary" id="appleBtn" download="steine-treffen.ics">🍎 Zum Kalender hinzufügen</a>
+  <a class="btn ghost" id="googleBtn" target="_blank" rel="noopener">Google Kalender</a>
+  <p class="hint">Klappt's nicht? Link in <b>Safari</b> öffnen (nicht im Browser der Mail-App).</p>
+</div>
+
+<script>
+const p = new URLSearchParams(location.hash.slice(1));
+const title = p.get("title") || "🪨 Steine-Treffen";
+const start = p.get("start") || "";   // YYYYMMDD oder YYYYMMDDTHHMMSS
+const end = p.get("end") || "";
+const details = p.get("details") || "";
+const allDay = !start.includes("T");
+
+if (!/^\d{8}(T\d{6})?$/.test(start) || !/^\d{8}(T\d{6})?$/.test(end)) {
+  document.getElementById("card").innerHTML = "<div class='emoji'>🤷</div><h1>Kein Termin gefunden</h1><p class='hint'>Der Link ist unvollständig.</p>";
+} else {
+  const toDate = s => new Date(+s.slice(0,4), +s.slice(4,6) - 1, +s.slice(6,8), +(s.slice(9,11) || 0), +(s.slice(11,13) || 0));
+  const s = toDate(start), e = toDate(end);
+  const day = s.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  const hm = d => d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  document.getElementById("title").textContent = title;
+  document.getElementById("when").textContent = allDay ? `${day} · ganztägig` : `${day} · ${hm(s)}–${hm(e)} Uhr`;
+  document.getElementById("details").textContent = details;
+  document.title = title;
+
+  const esc = v => v.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+  const ics = [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Steinfreunde//DE", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    "BEGIN:VEVENT",
+    `UID:${start}-${stamp}@steinfreunde`,
+    `DTSTAMP:${stamp}`,
+    allDay ? `DTSTART;VALUE=DATE:${start}` : `DTSTART;TZID=Europe/Berlin:${start}`,
+    allDay ? `DTEND;VALUE=DATE:${end}`     : `DTEND;TZID=Europe/Berlin:${end}`,
+    `SUMMARY:${esc(title)}`,
+    `DESCRIPTION:${esc(details)}`,
+    "END:VEVENT", "END:VCALENDAR",
+  ].join("\r\n");
+  document.getElementById("appleBtn").href = "data:text/calendar;charset=utf-8," + encodeURIComponent(ics);
+
+  const g = new URLSearchParams({ action: "TEMPLATE", text: title, dates: `${start}/${end}`, details, ctz: "Europe/Berlin" });
+  document.getElementById("googleBtn").href = "https://calendar.google.com/calendar/render?" + g;
+}
+</script>
+</body>
+</html>

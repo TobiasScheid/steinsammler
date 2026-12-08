@@ -511,6 +511,11 @@ function googleCalLink(d, x) {
   });
   return "https://calendar.google.com/calendar/render?" + p.toString();
 }
+function calPageLink(d, x) {
+  const t = eventTimes(x);
+  const p = new URLSearchParams({ title: eventTitle(d), start: t.start, end: t.end, details: eventDetails(d) });
+  return new URL("kalender.html", location.href).href.split("#")[0] + "#" + p.toString();
+}
 function icsFile(d) {
   const esc = s => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
@@ -649,8 +654,8 @@ submitBtn.addEventListener("click", async () => {
         "Eigene Ideen": d.ideas.join(", ") || "–",
         Nachricht: d.message || "–",
         ...Object.fromEntries(d.dates.map((x, i) => [
-          `📅 In Google Kalender eintragen – Termin ${i + 1} (${fmtDate(x.date)}, ${x.time})`,
-          googleCalLink(d, x),
+          `📅 In Kalender eintragen – Termin ${i + 1} (${fmtDate(x.date)}, ${x.time})`,
+          calPageLink(d, x),
         ])),
       }),
     });
