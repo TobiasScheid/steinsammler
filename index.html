@@ -500,22 +500,6 @@ function eventDetails(d) {
   if (d.message) parts.push("Nachricht: " + d.message);
   return parts.join("\n");
 }
-function googleCalLink(d, x) {
-  const t = eventTimes(x);
-  const p = new URLSearchParams({
-    action: "TEMPLATE",
-    text: eventTitle(d),
-    dates: `${t.start}/${t.end}`,
-    details: eventDetails(d),
-    ctz: "Europe/Berlin",
-  });
-  return "https://calendar.google.com/calendar/render?" + p.toString();
-}
-function calPageLink(d, x) {
-  const t = eventTimes(x);
-  const p = new URLSearchParams({ title: eventTitle(d), start: t.start, end: t.end, details: eventDetails(d) });
-  return new URL("kalender.html", location.href).href.split("#")[0] + "#" + p.toString();
-}
 function icsFile(d) {
   const esc = s => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\n/g, "\\n");
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
@@ -635,29 +619,32 @@ submitBtn.addEventListener("click", async () => {
   const d = collect();
   const text = asText(d);
   submitBtn.disabled = true;
-  submitBtn.textContent = "Wird gesendet …";
+  submitBtn.textContent = "Wird gesendet … (kann bis zu 1 Minute dauern)";
 
   try {
     if (!CONFIG.email) throw new Error("Keine E-Mail-Adresse konfiguriert");
     if (location.protocol === "file:") throw new Error("Die Seite ist als lokale Datei geöffnet (file://). Automatisches Senden funktioniert nur, wenn die Seite über einen Webserver bzw. online aufgerufen wird.");
+    const form = new FormData();
+    const fields = {
+      _subject: `${CONFIG.subject}: ${d.name}`,
+      _template: "box",
+      _captcha: "false",
+      Name: d.name,
+      Termine: d.dates.map(x => `${fmtDate(x.date)} (${x.time})`).join(", ") || "–",
+      "Hinweis zur Zeit": d.timeNote || "–",
+      "Aktivitäten": d.activities.join(", ") || "–",
+      "Eigene Ideen": d.ideas.join(", ") || "–",
+      Nachricht: d.message || "–",
+    };
+    Object.entries(fields).forEach(([k, v]) => form.append(k, v));
+    // Termine als Kalender-Anhang (.ics) – auf dem iPhone direkt "Zum Kalender hinzufügen"
+    if (d.dates.length) {
+      form.append("attachment", new File([icsFile(d)], "steine-treffen.ics", { type: "text/calendar" }));
+    }
     const res = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(CONFIG.email)}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
-      body: JSON.stringify({
-        _subject: `${CONFIG.subject}: ${d.name}`,
-        _template: "box",
-        _captcha: "false",
-        Name: d.name,
-        Termine: d.dates.map(x => `${fmtDate(x.date)} (${x.time})`).join(", ") || "–",
-        "Hinweis zur Zeit": d.timeNote || "–",
-        "Aktivitäten": d.activities.join(", ") || "–",
-        "Eigene Ideen": d.ideas.join(", ") || "–",
-        Nachricht: d.message || "–",
-        ...Object.fromEntries(d.dates.map((x, i) => [
-          `📅 In Kalender eintragen – Termin ${i + 1} (${fmtDate(x.date)}, ${x.time})`,
-          calPageLink(d, x),
-        ])),
-      }),
+      headers: { "Accept": "application/json" },
+      body: form,
     });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || String(json.success) === "false") throw new Error(json.message || "Senden fehlgeschlagen");
